@@ -1,5 +1,11 @@
--- LSP configuration
--- https://github.com/neovim/nvim-lspconfig
+-- LSP configuration, Mason-managed.
+--
+-- Neovim >= 0.11 / nvim-lspconfig v3: the old `require("lspconfig")[server].setup()`
+-- framework is gone. Configure servers with `vim.lsp.config` and start them with
+-- `vim.lsp.enable` (see :help lspconfig-nvim-0.11).
+--
+-- clangd needs a `compile_commands.json` (or `.clangd`) for full C/C++ support;
+-- `gopls` needs `go.mod`/`go.work`, `rust_analyzer` needs `Cargo.toml`.
 
 return {
 	{
@@ -10,28 +16,57 @@ return {
 	{
 		"williamboman/mason-lspconfig.nvim",
 		dependencies = { "williamboman/mason.nvim" },
-		config = function()
-			require("mason").setup({})
-			require("mason-lspconfig").setup({
-				ensure_installed = {
-					"lua_ls",
-					"pyright",
-					"bashls",
-					"jsonls",
-					"yamlls",
-				},
-				automatic_installation = true,
-			})
-		end,
+		opts = {
+			ensure_installed = {
+				"lua_ls",
+				"pyright",
+				"bashls",
+				"jsonls",
+				"yamlls",
+				"gopls",
+				"clangd",
+				"rust_analyzer",
+			},
+		},
+	},
+	{
+		-- Formatters/linters that are not LSP servers (ruff, clang-format, goimports, ...).
+		"WhoIsSethDaniel/mason-tool-installer.nvim",
+		dependencies = { "williamboman/mason.nvim" },
+		opts = {
+			ensure_installed = {
+				"stylua",
+				"ruff",
+				"clang-format",
+				"markdownlint",
+			},
+			run_on_start = true,
+		},
 	},
 	{
 		"neovim/nvim-lspconfig",
-		dependencies = { "williamboman/mason-lspconfig.nvim" },
+		dependencies = { "williamboman/mason-lspconfig.nvim", "hrsh7th/cmp-nvim-lsp" },
 		config = function()
-			-- Note: nvim-lspconfig v3 removed the `require("lspconfig")[server].setup()`
-			-- framework. On Neovim >= 0.11 we use `vim.lsp.config` + `vim.lsp.enable`
-			-- instead (see :help lspconfig-nvim-0.11).
 			local capabilities = require("cmp_nvim_lsp").default_capabilities()
+
+			-- Pick the interpreter for a Python project: an activated/selected venv wins,
+			-- otherwise a local .venv/venv/env. This makes pyright correct even when it
+			-- starts after venv-selector auto-activated a cached environment.
+			local function detect_python(root)
+				local venv = vim.env.VIRTUAL_ENV
+				if venv and venv ~= "" and vim.uv.fs_stat(venv .. "/bin/python") then
+					return venv .. "/bin/python"
+				end
+				for _, name in ipairs({ ".venv", "venv", "env" }) do
+					local python = vim.fs.joinpath(root, name, "bin", "python")
+					if vim.uv.fs_stat(python) then
+						return python
+					end
+				end
+			end
+
+			-- Applied to every server, then merged with each server's own settings.
+			vim.lsp.config("*", { capabilities = capabilities })
 
 			local servers = {
 				lua_ls = {
@@ -42,17 +77,46 @@ return {
 						},
 					},
 				},
-				pyright = {},
+				pyright = {
+					before_init = function(_, config)
+						-- An explicitly configured interpreter (venv-selector, project settings,
+						-- vim.lsp.config) always wins; only fill in a sensible default.
+						local configured = config.settings and config.settings.python
+						if configured and configured.pythonPath then
+							return
+						end
+						local root = (type(config.root_dir) == "string" and config.root_dir) or vim.fn.getcwd()
+						local python = detect_python(root)
+						if not python then
+							return
+						end
+						local venv_dir = vim.fs.dirname(vim.fs.dirname(python))
+						config.settings = vim.tbl_deep_extend("force", config.settings or {}, {
+							python = {
+								pythonPath = python,
+								venvPath = vim.fs.dirname(venv_dir),
+								venv = vim.fs.basename(venv_dir),
+							},
+						})
+					end,
+				},
 				bashls = {},
 				jsonls = {},
 				yamlls = {},
+				gopls = {
+					settings = {
+						gopls = { usePlaceholders = true },
+					},
+				},
+				clangd = {},
+				rust_analyzer = {},
+				-- Ruff is also installed as a formatter tool; mason-lspconfig auto-enables the
+				-- LSP too. Listing it keeps its config explicit (pyright + ruff for Python).
+				ruff = {},
 			}
 
 			for server_name, server_opts in pairs(servers) do
-				-- Merge per-server options on top of the defaults shipped with nvim-lspconfig
-				vim.lsp.config(server_name, vim.tbl_deep_extend("force", {
-					capabilities = capabilities,
-				}, server_opts))
+				vim.lsp.config(server_name, server_opts)
 				vim.lsp.enable(server_name)
 			end
 
@@ -61,6 +125,7 @@ return {
 				signs = true,
 				underline = true,
 				update_in_insert = false,
+				severity_sort = true,
 			})
 
 			vim.api.nvim_create_autocmd("LspAttach", {
@@ -125,9 +190,20 @@ return {
 				sources = cmp.config.sources({
 					{ name = "nvim_lsp" },
 					{ name = "luasnip" },
-					{ name = "buffer" },
+					{
+						name = "buffer",
+						-- Avoid scanning very large buffers on every keystroke.
+						option = {
+							get_bufnrs = function()
+								return vim.tbl_filter(function(buf)
+									return vim.api.nvim_buf_is_loaded(buf) and vim.api.nvim_buf_line_count(buf) < 5000
+								end, vim.api.nvim_list_bufs())
+							end,
+						},
+					},
 					{ name = "path" },
 				}),
+				performance = { max_view_entries = 50 },
 			})
 		end,
 	},

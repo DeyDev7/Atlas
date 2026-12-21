@@ -9,7 +9,9 @@ return {
 					transparent = true,
 				},
 			})
-			vim.cmd("colorscheme nightfox")
+			-- Nord palette shipped by nightfox (other options: nightfox, dayfox,
+			-- dawnfox, duskfox, carbonfox, terafox). See :help nightfox.
+			vim.cmd("colorscheme nordfox")
 		end,
 	},
 }

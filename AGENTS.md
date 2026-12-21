@@ -1,50 +1,40 @@
 # Repository Guidelines
 
-Atlas is a personal knowledge base and environment-setup repository. It stores study notes, algorithm examples, and cross-machine dotfiles and setup scripts.
+Atlas is a personal knowledge base and environment-setup repo (no build system, no CI). It stores study notes/code samples and cross-machine dotfiles/scripts.
 
-## Project Structure
+## Structure
 
-- `knowledge/` — Learning materials and code samples.
-  - `langs/` — Language notes and examples (e.g., `python/`, `c_cpp/cpp/`).
-  - `computer-science/` — Algorithms and data-structure notes under `algorithms/` and `dataStructures/`.
-- `system/` — Environment setup and dotfiles.
-  - `system/dotfiles/` — Shell, editor, and tool configs (`.zshrc`, `.tmux.conf`, `.gitconfig`, `config/nvim/`).
-  - `system/scripts/` — Setup and maintenance scripts with a usage guide in `system/scripts/README.md`.
+- `knowledge/` — Standalone learning notes and runnable samples.
+  - `langs/` (e.g., `python/`, `c_cpp/cpp/`) and `computer-science/` (`algorithms/`, `dataStructures/`).
+  - Images live beside related notes (e.g., `knowledge/computer-science/dataStructures/arrays/img/`).
+- `system/dotfiles/` — Source-of-truth dotfiles (`.zshrc`, `.tmux.conf`, `.gitconfig`, `.p10k.zsh`, `config/nvim/`, `config/oh-my-posh/`); `package-inventory.md` is generated here.
+- `system/scripts/` — Environment management scripts; see `system/scripts/README.md` for details.
 
-Source files are standalone samples; images live alongside related notes (e.g., `knowledge/computer-science/dataStructures/arrays/img/`).
-
-## Build, Test, and Development Commands
-
-This repository has no build system. Run scripts from the repository root.
+## Commands (run from repo root)
 
 | Command | Purpose |
 |---|---|
-| `bash system/scripts/setup-env.sh` | Install packages and back up/apply dotfiles |
-| `bash system/scripts/restore.sh` | Restore dotfiles from a backup |
-| `bash system/scripts/collect-configs.sh` | Capture current machine configs into `system/dotfiles/` |
-| `bash system/scripts/generate-inventory.sh` | Regenerate `package-inventory.md` |
+| `bash system/scripts/setup-env.sh install` | Full machine setup (installs packages, writes shell config, then collects dotfiles + regenerates inventory) |
+| `bash system/scripts/setup-env.sh restore` | Restore dotfiles from `system/dotfiles/` to `$HOME` |
+| `bash system/scripts/setup-env.sh collect` | Copy current machine dotfiles into `system/dotfiles/` |
+| `bash system/scripts/setup-env.sh inventory` | Regenerate `system/dotfiles/package-inventory.md` |
+| `bash system/scripts/setup-env.sh help` | Usage (default when no command given) |
 
-Add new setup steps to the existing scripts or create a new script under `system/scripts/` with an accompanying README section.
+## Script gotchas
 
-## Coding Style
+- `setup-env.sh` is the canonical script. Legacy scripts (`collect-configs.sh`, `restore.sh`, `generate-inventory.sh`) exist for backward compat but drift from it (different file sets/behavior); prefer `setup-env.sh`.
+- `setup-env.sh install` is not read-only: it backs up and overwrites shell config in `$HOME`, then runs collect + inventory, which updates files in `system/dotfiles/`.
+- `collect-configs.sh` also captures `~/.ssh/config` and `~/.config/oh-my-posh` and removes nvim `*.log`/`*.bak` files; `setup-env.sh collect` does not collect SSH/oh-my-posh. `restore.sh` is Linux-focused and has its own package/list logic.
+- Dotfile restores/backups use a timestamp suffix like `.bak.YYYYMMDD_HHMMSS`.
 
-- **Shell**: Use `#!/usr/bin/env bash`, `set -euo pipefail`, 4-space indentation, and clear logging output.
-- **C++**: Follow the style already present in `knowledge/` samples: concise, well-named identifiers (e.g., `fibonacci.cpp`).
-- **Python**: Use `snake_case` for functions and variables; follow PEP 8.
-- **Markdown**: Use descriptive headings and keep notes under their topic directory.
+## Style & verification
 
-## Testing
+- **Shell**: `#!/usr/bin/env bash`, `set -euo pipefail`, 4-space indentation, clear log output. Keep scripts runnable from repo root; new setup behavior should go in `setup-env.sh` or a new script under `system/scripts/` with a README update.
+- **C++ samples**: follow existing concise style/naming (e.g., `fibonacci.cpp`).
+- **Python samples**: `snake_case`, PEP 8.
+- **Markdown**: descriptive headings; keep notes under the relevant topic directory.
+- No automated tests. Verify shell-script changes manually on a supported OS (macOS or Linux/WSL). Keep knowledge samples runnable in isolation (e.g., `python3 knowledge/langs/python/main.py`, or compile a single `.cpp` with `g++`).
 
-There is no automated test suite. Manually verify shell scripts on a supported OS (macOS, Linux/WSL) after changes. Keep language samples runnable in isolation (e.g., `python3 knowledge/langs/python/main.py` or `g++` for `.cpp` files).
+## Commits
 
-## Commit & Pull Request Guidelines
-
-Use descriptive, sentence-style commit messages that summarize the change. Reference the area affected where helpful.
-
-```
-Add Python notes on decorators
-Refactor setup script to use uv
-Restore tmux config from backup
-```
-
-Keep commits focused on one change area (knowledge, scripts, or dotfiles). PR descriptions should state the purpose, any scripts affected, and testing performed.
+- Use descriptive, sentence-style commit messages that name the affected area (knowledge, scripts, or dotfiles). Keep commits focused on one area.

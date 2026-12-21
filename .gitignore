@@ -1,3 +1,8 @@
+# Secrets / env (never commit; API keys/tokens should be entered manually)
+.env
+.env.*
+!.env.example
+
 # Logs / temp files captured accidentally by config collection
 *.log
 *.tmp

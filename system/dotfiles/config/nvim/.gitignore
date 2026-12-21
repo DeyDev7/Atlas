@@ -1,0 +1,4 @@
+.backups/
+nvim.log
+*.bak
+v:null/

@@ -17,6 +17,16 @@ end
 ensure_dir(vim.env.XDG_CACHE_HOME)
 ensure_dir(vim.env.XDG_STATE_HOME)
 
+-- Compile Lua modules to bytecode for faster startup. Cache goes in XDG_CACHE_HOME above.
+vim.loader.enable()
+
+-- Undo history and shada live under stdpath("data") on purpose: XDG_STATE_HOME is
+-- redirected to /tmp above, which would wipe them on every reboot.
+local data_dir = vim.fn.stdpath("data")
+ensure_dir(data_dir .. "/undo")
+ensure_dir(data_dir .. "/shada")
+vim.opt.undodir = data_dir .. "/undo"
+
 -- Set to true if you have a Nerd Font installed and selected in the terminal
 vim.g.have_nerd_font = true
 
@@ -88,12 +98,38 @@ vim.o.cursorline = true
 -- Minimal number of screen lines to keep above and below the cursor.
 vim.o.scrolloff = 10
 
--- Tab settings: use 2 spaces for indentation
--- We want 4 spaces
+-- Tab settings: 4 spaces by default; per-language overrides are set below
 vim.o.tabstop = 4
 vim.o.shiftwidth = 4
 vim.o.expandtab = true
 vim.o.softtabstop = 4
+
+-- Don't auto-wrap code or continue comments when pressing <CR>/o.
+-- `c` keeps comment formatting via gq, `q` allows gq, `j`/`l` are safe defaults.
+vim.opt.formatoptions = "cqjl"
+
+-- Per-language indentation. Overrides the global 4-space default and runs after
+-- runtime ftplugins, so it also wins over guess-indent's per-file guess.
+vim.api.nvim_create_autocmd("FileType", {
+	group = vim.api.nvim_create_augroup("user_indent", { clear = true }),
+	callback = function(args)
+		local ft = vim.bo[args.buf].filetype
+		if ft == "go" or ft == "make" or ft == "tmux" then
+			-- Go requires tabs; gofmt reindents with tabs regardless of shiftwidth.
+			vim.opt_local.expandtab = false
+			vim.opt_local.tabstop = 4
+			vim.opt_local.shiftwidth = 4
+			vim.opt_local.softtabstop = 4
+		elseif vim.tbl_contains({ "lua", "json", "jsonc", "yaml", "toml", "html", "css", "scss" }, ft) then
+			vim.opt_local.tabstop = 2
+			vim.opt_local.shiftwidth = 2
+			vim.opt_local.softtabstop = 2
+		end
+	end,
+})
+
+-- Enable true color; nightfox sets this too, but make the requirement explicit.
+vim.o.termguicolors = true
 
 -- if performing an operation that would fail due to unsaved changes in the buffer (like `:q`),
 -- instead raise a dialog asking if you wish to save the current file(s)
@@ -208,10 +244,13 @@ root = vim.fn.stdpath("data") .. "/lazy",
 	},
 })
 
--- Set shadafile to a writable location
-vim.opt.shadafile = "/tmp/nvim/state/nvim/shada/main.shada"
+-- Keep command/search history across reboots (see data_dir above).
+vim.opt.shadafile = data_dir .. "/shada/main.shada"
 
 vim.opt.completeopt = { "menu", "menuone", "noselect" }
+
+-- :CompileCommands / <leader>cg for clangd's compile_commands.json.
+require("custom.compile_commands").setup()
 
 -- The line beneath this is called `modeline`. See `:help modeline`
 -- vim: ts=2 sts=2 sw=2 et
