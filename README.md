@@ -4,11 +4,11 @@ This repository exists to keep my development environment portable and reproduci
 
 ## What's here
 
-- **`system/dotfiles/`** — My personal configs: `.zshrc`, `.gitconfig`, `.tmux.conf`, `.p10k.zsh`, Neovim config under `config/nvim/`, and oh-my-posh theme under `config/oh-my-posh/`.
+- **`system/dotfiles/`** — My personal configs: `.zshrc`, `.zshenv`, `.gitconfig`, `.tmux.conf`, `.p10k.zsh`, Neovim config under `config/nvim/`, oh-my-posh theme under `config/oh-my-posh/`, and `config/ssh/config`.
 - **`system/scripts/`** — Environment setup and management shell scripts:
-  - `setup-env.sh` — Unified cross-platform setup (macOS and Linux/WSL) that installs tools and applies dotfiles.
+  - `setup-env.sh` — Unified cross-platform setup (macOS and Linux/WSL) that installs tools **and** deploys dotfiles.
   - `collect-configs.sh` — Collect current machine's dotfiles back into the repo.
-  - `restore.sh` — Restore the saved environment and dotfiles.
+  - `restore.sh` — Linux-only full rebuild from the package inventory and dotfiles.
   - `generate-inventory.sh` — Regenerate a markdown inventory of installed packages.
 
 ## Usage
@@ -16,18 +16,22 @@ This repository exists to keep my development environment portable and reproduci
 From the repository root:
 
 ```bash
-# Set up a new machine (installs packages and applies configs)
+# Rebuild a machine from scratch (packages + dotfiles), then verify:
+#   restart the shell, then compare against `system/dotfiles/`
 bash system/scripts/setup-env.sh install
 
 # Collect current dotfiles back into the repo
 bash system/scripts/setup-env.sh collect
 
-# Restore dotfiles from the repo
+# Only redeploy dotfiles (after `install` already ran, or on an existing box)
 bash system/scripts/setup-env.sh restore
 
 # Generate a package inventory
 bash system/scripts/setup-env.sh inventory
 ```
+
+`install` = packages → `restore` (dotfiles) → `inventory`. It does **not** run
+`collect`, so it never writes the current machine's state back into the repo.
 
 For full details, see [`system/scripts/README.md`](system/scripts/README.md).
 

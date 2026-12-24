@@ -10,7 +10,7 @@ The `setup-env.sh` script is a comprehensive, cross-platform environment setup t
 - **Cross-platform support** - Works on macOS and Linux (WSL/Ubuntu/Debian)
 - **Modern toolchain** - Uses Homebrew, pnpm, and uv instead of traditional approaches
 - **Secure defaults** - No global pip installations, isolated environments
-- **Dotfiles management** - Backup, restore, and track your configuration files
+- **Dotfiles management** - Deploy, collect, and back up your configuration files
 - **Inventory generation** - Create documentation of your installed packages
 
 ## 🚀 Getting Started
@@ -24,7 +24,7 @@ The `setup-env.sh` script is a comprehensive, cross-platform environment setup t
 ### Location
 The script is located at:
 ```
-/home/daimo/repo/engineering/Atlas/system/scripts/setup-env.sh
+/home/daimo/repo/Atlas/system/scripts/setup-env.sh
 ```
 
 Make sure it's executable:
@@ -73,10 +73,9 @@ When you run `./setup-env.sh install`, the script performs these steps:
 
 ### 2. **Directory Setup**
 - Creates necessary directories:
-  - `~/dotfiles/` (for storing your configuration)
-  - `~/dotfiles/config/` (for application configs like nvim)
   - `~/.local/bin/` (for local executables)
-  - Ensures `~/.config/` exists
+  - Ensures `~/.config/` and `~/.ssh/` exist
+  - Dotfiles live in the repo under `system/dotfiles/`, not in `~/dotfiles/`
 
 ### 3. **Platform-Specific Dependency Installation**
 
@@ -116,13 +115,14 @@ When you run `./setup-env.sh install`, the script performs these steps:
 - Sources the new configuration (requires restart for full effect)
 
 ### 5. **Dotfiles Management**
-- Collects your current dotfiles for backup:
-  - Shell configs (`.zshrc`, `.bashrc`)
-  - Git configs (`.gitconfig`, `.gitignore_global`)
+- Deploys the repo's dotfiles onto the machine (it does **not** collect):
+  - Shell configs (`.zshrc`, `.zshenv`)
+  - Git config (`~/.gitconfig`)
   - Terminal multiplexer (`.tmux.conf`)
   - Powerlevel10k config (`.p10k.zsh`)
-  - Neovim configuration (`~/.config/nvim/`)
-- Stores them in the repository's `dotfiles/` directory
+  - Neovim (`~/.config/nvim/`) and oh-my-posh (`~/.config/oh-my-posh/`)
+  - SSH client config (`~/.ssh/config`, mode 600)
+- Backs up anything it replaces with a timestamped `.bak.YYYYMMDD_HHMMSS`
 
 ### 6. **Inventory Generation**
 - Creates `dotfiles/package-inventory.md` documenting:
@@ -152,7 +152,8 @@ This copies dotfiles FROM the repository TO your home directory, automatically b
 ```bash
 ./setup-env.sh install
 ```
-This does everything: installs tools, configures shell, collects dotfiles, and generates inventory.
+This does everything: installs tools, deploys dotfiles from the repo, and generates inventory.
+It deliberately does not run `collect` — use `./setup-env.sh collect` for that.
 
 ## 🔒 Security Features
 
@@ -227,12 +228,15 @@ After running the script, your setup will look like this:
 ├── .cache/
 │   └── uv/               # UV cache
 ├── .config/
-│   └── nvim/             # Neovim configuration
+│   ├── nvim/             # Neovim configuration
+│   └── oh-my-posh/       # oh-my-posh theme
+├── .ssh/
+│   └── config            # SSH client config (mode 600)
 ├── .zshrc                # Zsh configuration (backed up/restored)
+├── .zshenv               # Zsh env file (sources ~/.cargo/env)
 ├── .tmux.conf            # Tmux configuration
 ├── .p10k.zsh             # Powerlevel10k configuration
-├── .gitconfig            # Git configuration
-└── .gitignore_global     # Global git ignore
+└── .gitconfig            # Git configuration
 ```
 
 Repository structure:
@@ -243,18 +247,20 @@ Atlas/
 │       ├── setup-env.sh          # Main script
 │       ├── README.md             # Basic overview
 │       ├── HOWTO-USAGE.md        # This file
-│       ├── collect-configs.sh    # Legacy (backward compatibility)
-│       ├── restore.sh            # Legacy (backward compatibility)
-│       ├── generate-inventory.sh # Legacy (backward compatibility)
-│       └── dotfiles/
-│           ├── package-inventory.md    # Environment inventory
-│           ├── .zshrc                  # Your zsh config
-│           ├── .tmux.conf              # Your tmux config
-│           ├── .p10k.zsh               # Your powerlevel10k config
-│           ├── .gitconfig              # Your git config
-│           ├── .gitignore_global       # Your global git ignore
-│           └── config/
-│               └── nvim/               # Your neovim config
+│       ├── collect-configs.sh    # Dotfiles collector
+│       ├── restore.sh            # Linux full rebuild
+│       └── generate-inventory.sh # Minimal inventory
+└── dotfiles/
+    ├── package-inventory.md    # Generated environment inventory
+    ├── .zshrc                  # Your zsh config
+    ├── .zshenv                 # Your zsh env file
+    ├── .tmux.conf              # Your tmux config
+    ├── .p10k.zsh               # Your powerlevel10k config
+    ├── .gitconfig              # Your git config
+    └── config/
+        ├── nvim/               # Your neovim config
+        ├── oh-my-posh/         # oh-my-posh theme
+        └── ssh/config          # Your ssh config
 ```
 
 ## ⚙️ Requirements & Compatibility
@@ -343,7 +349,7 @@ To update your environment to match changes in the repository:
 
 1. **Update the repository first**:
    ```bash
-   cd /home/daimo/repo/engineering/Atlas
+   cd /home/daimo/repo/Atlas
    git pull
    ```
 
@@ -354,8 +360,7 @@ To update your environment to match changes in the repository:
    ```
    The script is designed to be safely re-runnable - it will:
    - Skip already installed packages
-   - Update configurations if changed
-   - Preserve your local customizations
+   - Re-deploy dotfiles from the repo (repo wins over local edits)
    - Back up files before overwriting
 
 ## 📝 License & Attribution
@@ -372,7 +377,10 @@ This script is provided as-is under the MIT License. Feel free to modify, adapt,
 **A**: Yes! The `install` command is designed for fresh systems. It will install all required dependencies and configure your environment from scratch.
 
 ### Q: Will this overwrite my existing configuration?
-**A**: The script automatically backs up existing files before overwriting them. Backups are timestamped (e.g., `.zshrc.bak.20260616_011316`) and can be restored manually if needed.
+**A**: `install`/`restore` back up existing files before replacing them with timestamped
+copies (e.g. `.zshrc.bak.20261224_011501`). Note that the deployed files come from
+`system/dotfiles/`, so any edits made directly to `~/.zshrc` are replaced — edit the repo
+copy instead, or run `collect` first to capture local changes.
 
 ### Q: How secure is this script?
 **A**: The script follows security best practices:

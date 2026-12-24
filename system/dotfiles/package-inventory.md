@@ -1,11 +1,11 @@
 # 📦 Current Environment Inventory
-_Generated on Sun Dec 20 20:55:16 -04 2026 | Linux_
+_Generated on Thu Dec 24 01:17:09 -04 2026 | Linux_
 
 ## 💻 System Information
 - **OS**: Linux 6.18.33.2-microsoft-standard-WSL2 x86_64
 - **Shell**: /usr/bin/zsh
 - **Homebrew**: /home/linuxbrew/.linuxbrew/bin/brew
-Homebrew 7.0.21
+Homebrew 7.0.22
 
 ## 🐧 APT (Manually Installed)
 aircrack-ng
@@ -119,13 +119,16 @@ dust
 eza
 fastfetch
 fd
+fish
 fzf
 gcc
 gemini-cli
 gh
 git-delta
+git-lfs
 go
 gogcli
+jq
 kilo-org/tap/kilo
 lazydocker
 lazygit
@@ -137,6 +140,7 @@ steipete/tap/wacli
 tldr
 uv
 yakitrak/yakitrak/notesmd-cli
+yq
 zoxide
 zsh-autosuggestions
 zsh-syntax-highlighting
@@ -165,38 +169,6 @@ Legend: production dependency, optional only, dev only
 
 ## 🐍 Python (via uv)
 - **Version**: uv 0.12.17 (x86_64-unknown-linux-gnu)
-- **Python directory**: cpython-3.15.3-linux-x86_64-gnu                    /home/linuxbrew/.linuxbrew/bin/python3.15 -> ../Cellar/python@3.15/3.15.3/bin/python3.15
-cpython-3.15.3-linux-x86_64-gnu                    /home/linuxbrew/.linuxbrew/bin/python3 -> ../Cellar/python@3.15/3.15.3/bin/python3
-cpython-3.15.0rc2-linux-x86_64-gnu                 <download available>
-cpython-3.15.0rc2+freethreaded-linux-x86_64-gnu    <download available>
-cpython-3.14.11-linux-x86_64-gnu                   /usr/bin/python3.14
-cpython-3.14.11-linux-x86_64-gnu                   /home/linuxbrew/.linuxbrew/bin/python3.14 -> ../Cellar/python@3.14/3.14.11/bin/python3.14
-cpython-3.14.7-linux-x86_64-gnu                    <download available>
-cpython-3.14.7+freethreaded-linux-x86_64-gnu       <download available>
-cpython-3.14.5-linux-x86_64-gnu                    /home/daimo/.local/bin/python3.14 -> /home/daimo/.local/share/uv/python/cpython-3.14-linux-x86_64-gnu/bin/python3.14
-cpython-3.14.5-linux-x86_64-gnu                    /home/daimo/.local/share/uv/python/cpython-3.14-linux-x86_64-gnu/bin/python3.14
-cpython-3.14.0-linux-x86_64-gnu                    /home/daimo/.local/share/uv/python/cpython-3.14.0-linux-x86_64-gnu/bin/python3.14
-cpython-3.13.15-linux-x86_64-gnu                   <download available>
-cpython-3.13.15+freethreaded-linux-x86_64-gnu      <download available>
-cpython-3.13.13-linux-x86_64-gnu                   /home/daimo/.local/share/uv/python/cpython-3.13-linux-x86_64-gnu/bin/python3.13
-cpython-3.12.14-linux-x86_64-gnu                   <download available>
-cpython-3.12.3-linux-x86_64-gnu                    /usr/bin/python3.12
-cpython-3.12.3-linux-x86_64-gnu                    /usr/bin/python3 -> python3.12
-cpython-3.11.16-linux-x86_64-gnu                   <download available>
-cpython-3.11.15-linux-x86_64-gnu                   /home/daimo/.local/bin/python3.11 -> /home/daimo/.local/share/uv/python/cpython-3.11-linux-x86_64-gnu/bin/python3.11
-cpython-3.11.15-linux-x86_64-gnu                   /home/daimo/.local/share/uv/python/cpython-3.11-linux-x86_64-gnu/bin/python3.11
-cpython-3.10.21-linux-x86_64-gnu                   <download available>
-cpython-3.9.25-linux-x86_64-gnu                    <download available>
-cpython-3.8.20-linux-x86_64-gnu                    <download available>
-pypy-3.11.15-linux-x86_64-gnu                      <download available>
-pypy-3.10.16-linux-x86_64-gnu                      <download available>
-pypy-3.9.19-linux-x86_64-gnu                       <download available>
-pypy-3.8.16-linux-x86_64-gnu                       <download available>
-graalpy-3.13.0-linux-x86_64-gnu                    <download available>
-graalpy-3.12.0-linux-x86_64-gnu                    <download available>
-graalpy-3.11.0-linux-x86_64-gnu                    <download available>
-graalpy-3.10.0-linux-x86_64-gnu                    <download available>
-graalpy-3.8.5-linux-x86_64-gnu                     <download available>
 
 ### Installed Tools
 browser-use v0.13.8
@@ -227,36 +199,48 @@ headroom-ai v0.40.0
 - headroom
 - headroom-cache-ttl
 
+## 🧰 Python (via pipx)
+aider-chat 0.86.1
+bbot 3.1.0
+cmake 4.4.5
+compiledb 0.10.7
+litellm 1.83.14
+meson 1.12.1
+ninja 1.13.2
+
 ## 🟢 Node.js (via NVM)
-_NVM not found_
+- **NVM directory**: /home/daimo/.nvm
+- **Default Node**: v24.14.0
+- **Current Node**: v26.8.1
+
+### Installed Node Versions
+v24.14.0
 
 ## 🐚 Shell & Enhancements
-- **[ ] Oh My Zsh**: Not installed
-- **[ ] Powerlevel10k**: Not installed
-- **[ ] Zsh Autosuggestions**: Not installed
-- **[ ] Zsh Syntax Highlighting**: Not installed
+- **Oh My Zsh**: Installed
+- **Powerlevel10k theme**: Installed
+- **.p10k.zsh**: Present
+- **Zsh Autosuggestions**: Installed
+- **Zsh Syntax Highlighting**: Installed
 
 ## 🔧 Essential CLI Tools
 - [x] Git: /usr/bin/git
 - [x] Z Shell: /usr/bin/zsh
 - [x] Terminal Multiplexer: /usr/bin/tmux
-- [ ] nvim: Not found
 - [x] Neovim: /home/linuxbrew/.linuxbrew/bin/nvim
 - [x] Better cat: /home/linuxbrew/.linuxbrew/bin/bat
 - [x] Better ls: /home/linuxbrew/.linuxbrew/bin/eza
 - [x] Better find: /home/linuxbrew/.linuxbrew/bin/fd
 - [x] Fuzzy finder: /home/linuxbrew/.linuxbrew/bin/fzf
-- [ ] Better grep: Not found
-- [ ] JSON processor: Not found
-- [ ] JSON query: Not found
-- [ ] YAML query: Not found
+- [x] Better grep: /home/linuxbrew/.linuxbrew/bin/rg
+- [x] JSON query: /home/linuxbrew/.linuxbrew/bin/jq
+- [x] YAML query: /home/linuxbrew/.linuxbrew/bin/yq
 - [x] Better cd: /home/linuxbrew/.linuxbrew/bin/zoxide
 - [x] Simplified man pages: /home/linuxbrew/.linuxbrew/bin/tldr
-- [ ] Alternative tldr: Not found
 - [x] Docker UI: /home/linuxbrew/.linuxbrew/bin/lazydocker
 - [x] Git UI: /home/linuxbrew/.linuxbrew/bin/lazygit
 - [x] GitHub CLI: /home/linuxbrew/.linuxbrew/bin/gh
-- [ ] Better diff: Not found
+- [x] Better diff: /home/linuxbrew/.linuxbrew/bin/delta
 - [x] Python installer: /home/daimo/.local/bin/uv
 - [x] Package manager: /home/daimo/.nvm/versions/node/v24.14.0/bin/pnpm
 - [x] Node.js: /home/daimo/.local/bin/node
@@ -264,7 +248,7 @@ _NVM not found_
 - [x] URL transfer: /home/linuxbrew/.linuxbrew/bin/curl
 - [x] Web download: /usr/bin/wget
 - [x] SSL toolkit: /home/linuxbrew/.linuxbrew/bin/openssl
-- [ ] Encryption: Not found
+- [x] Encryption: /usr/bin/gpg
 
 ## 📁 Important Directories
 - **Dotfiles repo**: /home/daimo/repo/Atlas

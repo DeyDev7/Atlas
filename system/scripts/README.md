@@ -6,10 +6,10 @@ This directory contains scripts for managing a consistent development environmen
 
 The environment setup system consists of:
 
-1. **`setup-env.sh`** - Unified cross-platform environment setup script
-2. **`collect-configs.sh`** - Legacy script for collecting dotfiles (kept for compatibility)
-3. **`restore.sh`** - Legacy script for restoring environment (kept for compatibility)
-4. **`generate-inventory.sh`** - Legacy script for generating package inventory (kept for compatibility)
+1. **`setup-env.sh`** - Unified cross-platform environment setup script (canonical)
+2. **`collect-configs.sh`** - Collect dotfiles into the repo (same file set as `setup-env.sh collect`)
+3. **`restore.sh`** - Linux-only full rebuild from the inventory + dotfiles (timestamped backups)
+4. **`generate-inventory.sh`** - Minimal inventory generator (Linux/WSL focused)
 
 ## Features
 
@@ -20,7 +20,10 @@ The unified `setup-env.sh` script provides:
 - **Secure defaults**: No global pip installations, uses uv for Python package management
 - **Dotfiles management**: Collect, restore, and backup your configuration files
 - **Inventory tracking**: Generate markdown documentation of your installed packages
-- **Shell configuration**: Automatically configures zsh/bash with sensible defaults and aliases
+
+`install` installs packages, then **deploys the real dotfiles from `system/dotfiles/`**
+(shell rc, tmux, p10k, git, nvim, oh-my-posh, ssh). It never generates a generic
+`~/.zshrc`, and it never runs `collect` (so a fresh machine cannot overwrite the repo).
 
 ## Usage
 
@@ -35,10 +38,9 @@ This will:
 
 1. Detect your operating system
 2. Install system dependencies (APT on Linux, Homebrew on macOS)
-3. Install and configure development tools (NVM, Node.js, pnpm, uv)
-4. Set up shell configuration (zsh/bash)
-5. Collect your current dotfiles for backup
-6. Generate an environment inventory
+3. Install and configure development tools (NVM, Node.js, pnpm, uv, rustup, pipx tools)
+4. Deploy dotfiles from the repo (shell rc, tmux, p10k, git, nvim, oh-my-posh, ssh)
+5. Generate an environment inventory
 
 ### Dotfiles Management
 
@@ -53,13 +55,11 @@ This will:
 ./setup-env.sh inventory
 ```
 
-### Legacy Scripts
+### Other Scripts
 
-The original scripts are still available for backward compatibility:
-
-- `./collect-configs.sh` - Collect dotfiles
-- `./restore.sh` - Full environment restore (Linux-focused)
-- `./generate-inventory.sh` - Generate package inventory
+- `./collect-configs.sh` - Collect dotfiles (ssh + oh-my-posh included, mirrors deletions)
+- `./restore.sh` - Linux-only full rebuild from `package-inventory.md` + dotfiles
+- `./generate-inventory.sh` - Minimal inventory (Linux/WSL focused)
 
 ## What Gets Installed
 
@@ -124,13 +124,14 @@ To add additional packages to the installation, modify the arrays in `setup-env.
 
 ### Custom Dotfiles
 
-The script automatically collects and restores:
+The script collects and restores:
 
-- Shell configs (`.zshrc`, `.bashrc`)
-- Git configs (`.gitconfig`, `.gitignore_global`)
+- Shell configs (`.zshrc`, `.zshenv`)
+- Git config (`.gitconfig`)
 - Terminal multiplexer config (`.tmux.conf`)
 - Powerlevel10k config (`.p10k.zsh`) and oh-my-posh theme (`config/oh-my-posh/`)
 - Neovim configuration (`~/.config/nvim/`)
+- SSH client config (`config/ssh/config`, never private keys)
 
 To add more files, edit the `FILES_TO_COLLECT` and `FILES_TO_RESTORE` arrays in the script.
 

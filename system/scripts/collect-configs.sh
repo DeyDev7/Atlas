@@ -11,10 +11,10 @@ echo "📂 Collecting dotfiles into $DOTFILES_DIR..."
 # List of files to collect from $HOME
 FILES=(
     ".zshrc"
+    ".zshenv"
     ".tmux.conf"
     ".p10k.zsh"
     ".gitconfig"
-    ".gitignore_global"
 )
 
 for file in "${FILES[@]}"; do
@@ -26,28 +26,36 @@ for file in "${FILES[@]}"; do
     fi
 done
 
-# Collect ~/.config/nvim
-if [[ -d "$HOME/.config/nvim" ]]; then
-    mkdir -p "$DOTFILES_DIR/config/nvim"
-    # Use rsync if available to avoid recursive cp issues, otherwise standard cp
-    cp -r "$HOME/.config/nvim/." "$DOTFILES_DIR/config/nvim/"
-    # Keep generated artifacts (logs, backups) out of the repo
-    find "$DOTFILES_DIR/config/nvim" -type f \( -name '*.log' -o -name '*.bak' \) -delete
-    echo "✅ Copied nvim config"
-fi
+# Collect ~/.config/nvim and ~/.config/oh-my-posh, mirroring deletions so stale
+# files do not linger in the repo and get restored onto the next machine.
+for name in nvim oh-my-posh; do
+    src="$HOME/.config/$name"
+    dst="$DOTFILES_DIR/config/$name"
+    if [[ -d "$src" ]]; then
+        mkdir -p "$dst"
+        if command -v rsync &>/dev/null; then
+            rsync -a --delete \
+                --exclude='.git/' --exclude='lazy/' \
+                --exclude='*.log' --exclude='*.bak' --exclude='*.orig' \
+                "$src/" "$dst/"
+        else
+            cp -r "$src/." "$dst/"
+            find "$dst" -type f \( -name '*.log' -o -name '*.bak' -o -name '*.orig' \) -delete 2>/dev/null || true
+        fi
+        echo "✅ Copied $name config"
+    else
+        echo "⚠️ $src not found"
+    fi
+done
 
 # Collect ~/.ssh/config (never collect private keys)
 if [[ -f "$HOME/.ssh/config" ]]; then
     mkdir -p "$DOTFILES_DIR/config/ssh"
     cp "$HOME/.ssh/config" "$DOTFILES_DIR/config/ssh/config"
+    chmod 600 "$DOTFILES_DIR/config/ssh/config"
     echo "✅ Copied ssh config"
-fi
-
-# Collect ~/.config/oh-my-posh
-if [[ -d "$HOME/.config/oh-my-posh" ]]; then
-    mkdir -p "$DOTFILES_DIR/config/oh-my-posh"
-    cp -r "$HOME/.config/oh-my-posh/." "$DOTFILES_DIR/config/oh-my-posh/"
-    echo "✅ Copied oh-my-posh config"
+else
+    echo "⚠️ ~/.ssh/config not found"
 fi
 
 echo "✨ Collection complete."

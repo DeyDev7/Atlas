@@ -99,8 +99,8 @@ install_system_dependencies() {
 
             # Essential CLI tools (replacing defaults with better versions)
             bat eza fd fzf gh git-delta glow htop jq lazygit
-            lazygit neovim ripgrep tealdeer tldr tree uv
-            yq zoxide zsh-autosuggestions zsh-syntax-highlighting
+            neovim ripgrep tealdeer tree uv
+            yq zoxide zsh-autosuggestions zsh-syntax-highlighting powerlevel10k
 
             # Development tools
             go node npm  # Node via brew, but we'll use nvm for version management
@@ -109,7 +109,8 @@ install_system_dependencies() {
             curl wget openssl
 
             # Productivity
-            fzf
+            fzf dust btop fastfetch lazydocker docker-completion notcurses pkgconf
+            git-lfs gnupg fish
         )
 
         brew install "${BREW_PACKAGES[@]}"
@@ -136,10 +137,28 @@ install_system_dependencies() {
         # Install essential system packages via APT
         log_info "Installing essential system packages via APT..."
         APT_PACKAGES=(
-            build-essential curl git zsh htop tree unzip
-            silversearcher-ag  # For ag (the silver searcher)
-            python3-pip python3-venv  # Keep system pip for uv installation
-            # Note: We avoid duplicating what we'll get via Homebrew/brew
+            # Base toolchain and shell
+            build-essential curl git zsh htop tree unzip wget file pipx rsync
+            ca-certificates gnupg pkg-config patchelf python3-pip python3-venv
+            python3-full python3.14 python3.14-dev python3.14-venv
+
+            # CLI/apps captured in package-inventory.md
+            silversearcher-ag fd-find lsd lua5.1 lua5.4 ffmpeg graphviz
+            p7zip-full php-cli swi-prolog postgresql tailscale openvpn
+            obsidian cmdtest traceroute tree-sitter-cli xvfb
+
+            # GTK/WebKit + font stacks pulled in by Electron-style apps
+            # (obsidian, chrome-for-testing). Kept so `pake`/Tauri builds work.
+            gnome-keyring libsecret-tools
+            libasound2-dev libatk1.0-dev libatk-bridge2.0-dev libatspi2.0-dev
+            libcairo2 libcups2-dev libdbus-1-3 libdrm2 libfontconfig1 libfreetype6
+            libgbm1 libgit2-dev libglib2.0-dev libgtk-3-dev libnotcurses-dev
+            libnspr4 libnss3 libpango-1.0-0 librsvg2-dev libssl-dev
+            libwebkit2gtk-4.1-dev libx11-6 libxcb1 libxcomposite1 libxdamage1
+            libxext6 libxfixes3 libxkbcommon0 libxrandr2
+            fonts-freefont-ttf fonts-ipafont-gothic fonts-liberation
+            fonts-noto-color-emoji fonts-tlwg-loma-otf fonts-unifont
+            fonts-wqy-zenhei xfonts-cyrillic xfonts-scalable
         )
 
         sudo apt-get install -y "${APT_PACKAGES[@]}"
@@ -166,16 +185,27 @@ install_system_dependencies() {
             brew update
         fi
 
+        # Taps required by formulae below (and by restore.sh)
+        log_info "Tapping Homebrew repositories..."
+        brew tap kilo-org/tap
+        brew tap steipete/tap
+        brew tap yakitrak/yakitrak
+
         # Install packages via Homebrew (avoiding duplicates with APT)
         log_info "Installing additional packages via Homebrew..."
         BREW_PACKAGES=(
             # Essential CLI tools (better versions than system defaults)
-            bat eza exa fd fzf gh git-delta git-lfs htop jq lazygit
-            lazygit neovim ripgrep tealdeer tldr tree uv yq zoxide
+            bat eza fd fzf gh git-delta git-lfs htop jq lazygit
+            neovim ripgrep tealdeer tree uv yq zoxide
 
             # Tools present in current install inventory
             btop docker-completion dust fastfetch gemini-cli gogcli
             lazydocker notcurses pkgconf
+
+            # Tap-pinned tools from the inventory
+            kilo-org/tap/kilo
+            wacli
+            yakitrak/yakitrak/notesmd-cli
 
             # Shell enhancements
             zsh-autosuggestions zsh-syntax-highlighting powerlevel10k
@@ -186,14 +216,16 @@ install_system_dependencies() {
             # Security tools
             gnupg
 
-            # Productivity
-            fasd
-
             # Alternative shells
             fish
         )
 
         brew install "${BREW_PACKAGES[@]}"
+
+        # Register git-lfs filters (brew only prints a caveat; it does not do this).
+        if command -v git-lfs >/dev/null 2>&1; then
+            git lfs install --skip-repo >/dev/null 2>&1 || log_warning "git lfs install failed"
+        fi
 
         # Install Linuxbrew dependencies if needed
         if [[ "$(grep -Ei 'debian|buntu|mint' /etc/*release)" ]]; then
@@ -226,6 +258,13 @@ install_dev_tools() {
     nvm install --lts
     nvm use --lts
     nvm alias default --lts
+
+    # Make sure nvm is sourced again so `npm` resolves to the nvm node in this
+    # shell (otherwise a stale ~/.local/bin or brew node can be used).
+    export NVM_DIR="${HOME}/.nvm"
+    # shellcheck disable=SC1090
+    \. "${NVM_DIR}/nvm.sh"
+    nvm use default >/dev/null
 
     # Install pnpm (our primary package manager) via npm (corepack alternative)
     log_info "Installing pnpm (primary package manager)..."
@@ -264,186 +303,45 @@ install_dev_tools() {
     # Install some useful Python tools via uv (instead of pip)
     log_info "Installing useful Python tools via uv..."
     UV_TOOLS=(
-        # Add any Python CLI tools you want here
-        # for example: "ruff" "black" "isort" "mypy"
+        # Captured in package-inventory.md
+        browser-use
+        free-claude-code
+        headroom-ai
     )
 
     if [[ ${#UV_TOOLS[@]} -gt 0 ]]; then
-        uv tool install "${UV_TOOLS[@]}" --python 3.12
+        # Ensure a modern Python is available for uv-based tools.
+        uv python install 3.12 2>/dev/null || log_warning "Could not pre-install Python 3.12 via uv"
+        uv tool install "${UV_TOOLS[@]}"
+    fi
+
+    # pipx tools (cmake/meson/ninja/compiledb power nvim's :CompileCommands;
+    # litellm/aider/bbot are in the inventory).
+    if command -v pipx >/dev/null 2>&1; then
+        log_info "Installing Python CLI tools via pipx..."
+        PIPX_TOOLS=(
+            cmake meson ninja compiledb
+            aider-chat bbot litellm
+        )
+        for pkg in "${PIPX_TOOLS[@]}"; do
+            pipx install "${pkg}" 2>/dev/null || pipx upgrade "${pkg}" 2>/dev/null || log_warning "pipx: ${pkg} skipped"
+        done
+    else
+        log_warning "pipx not found; skipping pipx tools"
+    fi
+
+    # Rust toolchain (rustup). ~/.zshenv sources ~/.cargo/env, which this creates.
+    if ! command -v cargo >/dev/null 2>&1 && [[ ! -x "${HOME}/.cargo/bin/cargo" ]]; then
+        log_info "Installing Rust toolchain via rustup..."
+        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path \
+            || log_warning "rustup install failed"
+    else
+        log_info "Rust toolchain already installed"
     fi
 
     # Create uv virtual environment directory structure
     mkdir -p "${HOME}/.uv"
     mkdir -p "${HOME}/.cache/uv"
-}
-
-# Configure shell environment
-configure_shell() {
-    log_info "Configuring shell environment..."
-
-    # Determine shell configuration files
-    if [[ "${SHELL}" == *"zsh"* ]]; then
-        SHELL_CONFIG="${HOME}/.zshrc"
-        SHELL_ENV="${HOME}/.zshenv"
-    elif [[ "${SHELL}" == *"bash"* ]]; then
-        SHELL_CONFIG="${HOME}/.bashrc"
-        SHELL_ENV="${HOME}/.bash_profile"
-    else
-        log_warning "Unsupported shell: ${SHELL}, skipping shell configuration"
-        return
-    fi
-
-    # Backup existing shell config if it exists
-    if [[ -f "${SHELL_CONFIG}" ]]; then
-        cp "${SHELL_CONFIG}" "${SHELL_CONFIG}${BACKUP_SUFFIX}"
-        log_info "Backed up existing ${SHELL_CONFIG} to ${SHELL_CONFIG}${BACKUP_SUFFIX}"
-    fi
-
-    # Generate shell configuration content
-    CAT <<- SHELL_CONFIG_CONTENT > "${SHELL_CONFIG}"
-# =============================================================================
-# Atlas Development Environment Configuration
-# Auto-generated by setup-env.sh - $(date)
-# =============================================================================
-
-# ---- PATH Configuration ----
-# Local binaries
-export PATH="${HOME}/.local/bin:\$PATH"
-
-# Homebrew (Linux)
-if [[ "$(uname)" == "Linux" && -d "/home/linuxbrew/.linuxbrew" ]]; then
-    eval "\$($(which brew) shellenv)"
-elif [[ "$(uname)" == "Darwin" ]]; then
-    if [[ "$(uname -m)" == "arm64" && -d "/opt/homebrew" ]]; then
-        eval "\$($(which brew) shellenv)"
-    elif [[ -d "/usr/local/bin" ]]; then
-        eval "\$($(which brew) shellenv)"
-    fi
-fi
-
-# NVM (Node Version Manager)
-export NVM_DIR="\${HOME}/.nvm"
-[ -s "\${NVM_DIR}/nvm.sh" ] && \. "\${NVM_DIR}/nvm.sh"  # This loads nvm
-[ -s "\${NVM_DIR}/bash_completion" ] && \. "\${NVM_DIR}/bash_completion"  # This loads nvm bash_completion
-
-# Pyenv (if used) - Optional
-# export PYENV_ROOT="\${HOME}/.pyenv"
-# export PATH="\${PYENV_ROOT}/bin:\$PATH"
-# if command -v pyenv 1>/dev/null 2>&1; then
-#   eval "\$(pyenv init -)"
-# fi
-
-# ---- Tool-specific configurations ----
-
-# PNPM
-export PNPM_HOME="${HOME}/.local/share/pnpm"
-case ":$PATH:" in
-  *":$PNPM_HOME:"*) ;;
-  *) export PATH="$PNPM_HOME:$PATH" ;;
-esac
-
-# UV (Python installer)
-export UV_SYSTEM_PYTHON=1  # Use system Python when available
-export UV_LINK_MODE=copy   # Prefer copying over linking for better compatibility
-
-# ---- Editor configuration ----
-export EDITOR='nvim'
-export VISUAL='nvim'
-
-# ---- History configuration ----
-# Zsh history
-if [[ "\$SHELL" == *"zsh"* ]]; then
-    HISTSIZE=10000
-    SAVEHIST=10000
-    HISTFILE="\${HOME}/.zsh_history"
-    setopt INC_APPEND_HISTORY TIME_EXTENDED_FORMAT
-fi
-
-# Bash history
-if [[ "\$SHELL" == *"bash"* ]]; then
-    HISTSIZE=10000
-    HISTFILESIZE=20000
-    shopt -s histappend
-fi
-
-# ---- Custom aliases and functions ----
-
-# Better defaults
-alias ls='ls --color=auto'
-alias ll='ls -la'
-alias la='ls -A'
-alias l='ls -CF'
-
-# Use neovim for vim if available
-if command -v nvim >/dev/null 2>&1; then
-    alias vim='nvim'
-    alias vi='nvim'
-    alias vimdiff='nvim -d'
-fi
-
-# Use bat for cat if available
-if command -v bat >/dev/null 2>&1; then
-    alias cat='bat'
-fi
-
-# Use lsd for ls if available
-if command -v lsd >/dev/null 2>&1; then
-    alias ls='lsd'
-    alias ll='lsd -la'
-    alias la='lsd -A'
-    alias l='lsd -l'
-fi
-
-# Use dust for du if available
-if command -v dust >/dev/null 2>&1; then
-    alias du='dust'
-fi
-
-# Use fd for find if available
-if command -v fd >/dev/null 2>&1; then
-    alias find='fd'
-fi
-
-# Use htop for top if available
-if command -v htop >/dev/null 2>&1; then
-    alias top='htop'
-fi
-
-# Use ncdu for disk usage if available
-if command -v ncdu >/dev/null 2>&1; then
-    alias du='ncdu'
-fi
-
-# Use ripgrep for grep if available
-if command -v rg >/dev/null 2>&1; then
-    alias grep='rg'
-fi
-
-# Use fzf for fuzzy finding
-if command -v fzf >/dev/null 2>&1; then
-    # Load fzf key bindings and completion
-    [ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
-    [ -f ~/.fzf.bash ] && source ~/.fzf.bash
-fi
-
-# Load custom aliases if they exist
-[ -f "\${HOME}/.aliases" ] && source "\${HOME}/.aliases"
-
-# Load local machine-specific config if it exists
-[ -f "\${HOME}/.${SHELL##*/}rc.local" ] && source "\${HOME}/.${SHELL##*/}rc.local"
-
-# =============================================================================
-# End of Atlas Development Environment Configuration
-# =============================================================================
-SHELL_CONFIG_CONTENT
-
-    log_success "Shell configuration updated: ${SHELL_CONFIG}"
-
-    # Source the new config to apply changes in this session
-    # Note: We do this carefully to avoid issues
-    if [[ -f "${SHELL_CONFIG}" ]]; then
-        log_info "To apply changes in this session, run: source ${SHELL_CONFIG}"
-    fi
 }
 
 # Collect dotfiles from the current system
@@ -453,10 +351,10 @@ collect_dotfiles() {
     # List of files to collect
     local FILES_TO_COLLECT=(
         ".zshrc"
+        ".zshenv"
         ".tmux.conf"
         ".p10k.zsh"
         ".gitconfig"
-        ".gitignore_global"
     )
 
     for file in "${FILES_TO_COLLECT[@]}"; do
@@ -468,17 +366,42 @@ collect_dotfiles() {
         fi
     done
 
-    # Collect Neovim configuration
-    if [[ -d "${HOME}/.config/nvim" ]]; then
-        mkdir -p "${DOTFILES_DIR}/config/nvim"
-        cp -r "${HOME}/.config/nvim/." "${DOTFILES_DIR}/config/nvim/"
-        log_success "Copied Neovim configuration"
-    else
-        log_warning "Neovim configuration not found at ${HOME}/.config/nvim"
-    fi
+    # Collect config directories, mirroring deletions so stale files do not
+    # survive in the repo and get resurrected on the next restore.
+    local dir_pairs=(
+        "${HOME}/.config/nvim:${DOTFILES_DIR}/config/nvim"
+        "${HOME}/.config/oh-my-posh:${DOTFILES_DIR}/config/oh-my-posh"
+    )
+    for pair in "${dir_pairs[@]}"; do
+        local src="${pair%%:*}"
+        local dst="${pair##*:}"
+        if [[ -d "${src}" ]]; then
+            mkdir -p "${dst}"
+            if command -v rsync >/dev/null 2>&1; then
+                rsync -a --delete \
+                    --exclude='.git/' --exclude='lazy/' \
+                    --exclude='*.log' --exclude='*.bak' --exclude='*.orig' \
+                    "${src}/" "${dst}/"
+            else
+                cp -r "${src}/." "${dst}/"
+                # Without rsync we cannot safely prune; just strip artifacts.
+                find "${dst}" -type f \( -name '*.log' -o -name '*.bak' -o -name '*.orig' \) -delete 2>/dev/null || true
+            fi
+            log_success "Copied $(basename "${src}") configuration"
+        else
+            log_warning "${src} not found"
+        fi
+    done
 
-    # Collect any other config directories you might want
-    # Add more as needed
+    # Collect ~/.ssh/config only (never private keys)
+    if [[ -f "${HOME}/.ssh/config" ]]; then
+        mkdir -p "${DOTFILES_DIR}/config/ssh"
+        cp "${HOME}/.ssh/config" "${DOTFILES_DIR}/config/ssh/config"
+        chmod 600 "${DOTFILES_DIR}/config/ssh/config"
+        log_success "Copied ssh config"
+    else
+        log_warning "~/.ssh/config not found"
+    fi
 
     log_info "Dotfiles collection complete. Files stored in: ${DOTFILES_DIR}"
 }
@@ -490,10 +413,10 @@ restore_dotfiles() {
     # List of files to restore
     local FILES_TO_RESTORE=(
         ".zshrc"
+        ".zshenv"
         ".tmux.conf"
         ".p10k.zsh"
         ".gitconfig"
-        ".gitignore_global"
     )
 
     for file in "${FILES_TO_RESTORE[@]}"; do
@@ -511,19 +434,37 @@ restore_dotfiles() {
         fi
     done
 
-    # Restore Neovim configuration
-    if [[ -d "${DOTFILES_DIR}/config/nvim" ]]; then
-        # Backup existing Neovim config if it exists
-        if [[ -d "${HOME}/.config/nvim" ]]; then
-            mv "${HOME}/.config/nvim" "${HOME}/.config/nvim${BACKUP_SUFFIX}"
-            log_info "Backed up existing Neovim config to .config/nvim${BACKUP_SUFFIX}"
+    # Restore config directories: nvim, oh-my-posh
+    local dir_pairs=(
+        "${DOTFILES_DIR}/config/nvim:${HOME}/.config/nvim"
+        "${DOTFILES_DIR}/config/oh-my-posh:${HOME}/.config/oh-my-posh"
+    )
+    for pair in "${dir_pairs[@]}"; do
+        local src="${pair%%:*}"
+        local dst="${pair##*:}"
+        if [[ -d "${src}" ]]; then
+            if [[ -d "${dst}" ]]; then
+                mv "${dst}" "${dst}${BACKUP_SUFFIX}"
+                log_info "Backed up existing $(basename "${dst}") config"
+            fi
+            mkdir -p "${dst}"
+            cp -r "${src}/." "${dst}/"
+            log_success "Restored $(basename "${dst}") configuration"
+        else
+            log_warning "$(basename "${src}") not found in dotfiles directory"
         fi
+    done
 
-        mkdir -p "${HOME}/.config"
-        cp -r "${DOTFILES_DIR}/config/nvim" "${HOME}/.config/"
-        log_success "Restored Neovim configuration"
-    else
-        log_warning "Neovim configuration not found in dotfiles directory"
+    # Restore ssh config only if the repo has one; fix up permissions.
+    if [[ -f "${DOTFILES_DIR}/config/ssh/config" ]]; then
+        mkdir -p "${HOME}/.ssh"
+        chmod 700 "${HOME}/.ssh"
+        if [[ -f "${HOME}/.ssh/config" ]]; then
+            mv "${HOME}/.ssh/config" "${HOME}/.ssh/config${BACKUP_SUFFIX}"
+        fi
+        cp "${DOTFILES_DIR}/config/ssh/config" "${HOME}/.ssh/config"
+        chmod 600 "${HOME}/.ssh/config"
+        log_success "Restored ssh config"
     fi
 
     log_info "Dotfiles restoration complete."
@@ -583,7 +524,6 @@ generate_inventory() {
         echo "## 🐍 Python (via uv)"
         if command -v uv >/dev/null 2>&1; then
             echo "- **Version**: $(uv --version)"
-            echo "- **Python directory**: $(uv python list 2>/dev/null || echo "Managed by uv")"
             echo ""
             echo "### Installed Tools"
             uv tool list 2>/dev/null || echo "_None_"
@@ -592,15 +532,24 @@ generate_inventory() {
         fi
         echo ""
 
+        # ─── PIPX ───
+        echo "## 🧰 Python (via pipx)"
+        if command -v pipx >/dev/null 2>&1; then
+            pipx list --short 2>/dev/null || pipx list 2>/dev/null || echo "_None_"
+        else
+            echo "_pipx not found_"
+        fi
+        echo ""
+
         # ─── NODE/NVM ───
         echo "## 🟢 Node.js (via NVM)"
-        if command -v nvm >/dev/null 2>&1; then
-            echo "- **NVM directory**: $NVM_DIR"
-            echo "- **Default Node**: $(nvm version default 2>/dev/null || echo "Not set")"
+        if command -v nvm >/dev/null 2>&1 || [[ -s "${HOME}/.nvm/nvm.sh" ]]; then
+            echo "- **NVM directory**: ${NVM_DIR:-${HOME}/.nvm}"
+            echo "- **Default Node**: $( [[ -s "${HOME}/.nvm/nvm.sh" ]] && bash -c 'source "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; nvm version default' 2>/dev/null || echo "Not set" )"
             echo "- **Current Node**: $(node --version 2>/dev/null || echo "Not active")"
             echo ""
-            echo "### Available Node Versions"
-            nvm ls 2>/dev/null | grep -E 'v[0-9]' || echo "_None_"
+            echo "### Installed Node Versions"
+            ls "${HOME}/.nvm/versions/node" 2>/dev/null || echo "_None_"
         else
             echo "_NVM not found_"
         fi
@@ -608,10 +557,11 @@ generate_inventory() {
 
         # ─── SHELL & TOOLS ───
         echo "## 🐚 Shell & Enhancements"
-        echo "- **[ ] Oh My Zsh**: $( [[ -d "\$HOME/.oh-my-zsh" ]] && echo "Installed" || echo "Not installed" )"
-        echo "- **[ ] Powerlevel10k**: $( [[ -f "\$HOME/.p10k.zsh" || -d "\$HOME/.oh-my-zsh/custom/themes/powerlevel10k" ]] && echo "Installed" || echo "Not installed" )"
-        echo "- **[ ] Zsh Autosuggestions**: $( command -v zsh-autosuggestions >/dev/null 2>&1 && echo "Installed" || echo "Not installed" )"
-        echo "- **[ ] Zsh Syntax Highlighting**: $( command -v zsh-syntax-highlighting >/dev/null 2>&1 && echo "Installed" || echo "Not installed" )"
+        echo "- **Oh My Zsh**: $( [[ -d "${HOME}/.oh-my-zsh" ]] && echo "Installed" || echo "Not installed" )"
+        echo "- **Powerlevel10k theme**: $( { [[ -n "${HOMEBREW_PREFIX:-}" && -d "${HOMEBREW_PREFIX}/share/powerlevel10k" ]] || [[ -d "${HOME}/.oh-my-zsh/custom/themes/powerlevel10k" ]]; } && echo "Installed" || echo "Not installed" )"
+        echo "- **.p10k.zsh**: $( [[ -f "${HOME}/.p10k.zsh" ]] && echo "Present" || echo "Missing" )"
+        echo "- **Zsh Autosuggestions**: $( { [[ -n "${HOMEBREW_PREFIX:-}" && -e "${HOMEBREW_PREFIX}/share/zsh-autosuggestions/zsh-autosuggestions.zsh" ]] || ls /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh >/dev/null 2>&1; } && echo "Installed" || echo "Not installed" )"
+        echo "- **Zsh Syntax Highlighting**: $( { [[ -n "${HOMEBREW_PREFIX:-}" && -e "${HOMEBREW_PREFIX}/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]] || ls /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh >/dev/null 2>&1; } && echo "Installed" || echo "Not installed" )"
         echo ""
 
         # ─── ESSENTIAL CLI TOOLS ───
@@ -620,23 +570,20 @@ generate_inventory() {
             "git:Git"
             "zsh:Z Shell"
             "tmux:Terminal Multiplexer"
-            "neovim:nvim"
             "nvim:Neovim"
             "bat:Better cat"
             "eza:Better ls"
             "fd:Better find"
             "fzf:Fuzzy finder"
-            "ripgrep:Better grep"
-            "jd:JSON processor"
+            "rg:Better grep"
             "jq:JSON query"
             "yq:YAML query"
             "zoxide:Better cd"
             "tldr:Simplified man pages"
-            "tealdeer:Alternative tldr"
             "lazydocker:Docker UI"
             "lazygit:Git UI"
             "gh:GitHub CLI"
-            "git-delta:Better diff"
+            "delta:Better diff"
             "uv:Python installer"
             "pnpm:Package manager"
             "node:Node.js"
@@ -644,7 +591,7 @@ generate_inventory() {
             "curl:URL transfer"
             "wget:Web download"
             "openssl:SSL toolkit"
-            "gnupg:Encryption"
+            "gpg:Encryption"
         )
 
         for tool_pair in "${TOOLS_TO_CHECK[@]}"; do
@@ -683,8 +630,13 @@ main() {
             setup_directories
             install_system_dependencies
             install_dev_tools
-            configure_shell
-            collect_dotfiles
+            # Deploy every dotfile from the repo (shell rc, tmux, p10k, git,
+            # nvim, oh-my-posh, ssh). This replaces the old behavior where a
+            # generated shell template overwrote the real .zshrc.
+            restore_dotfiles
+            # NOTE: install intentionally does not run collect_dotfiles. Collecting
+            # during install would overwrite the repo with whatever the current
+            # machine has.
             generate_inventory
             log_success "Environment installation complete!"
             log_info "Please restart your terminal or run: source ~/.zshrc (or your shell config)"
@@ -714,7 +666,7 @@ main() {
             echo "Usage: $0 [command]"
             echo ""
             echo "Commands:"
-            echo "  install   - Full environment installation (default)"
+            echo "  install   - Full environment installation (installs tools + deploys dotfiles)"
             echo "  restore   - Restore dotfiles from repository"
             echo "  collect   - Collect current dotfiles to repository"
             echo "  inventory - Generate environment inventory"
